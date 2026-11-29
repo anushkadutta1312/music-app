@@ -48,7 +48,7 @@
             <tbody>
                 {% for song in songs %}
                     <tr>
-                        <td style="color: var(--text-secondary); font-size: 12px;">{{ song.id }}</td>
+                        <td style="color: var(--text-secondary); font-size: 12px;">{{ page_obj.start_index|add:forloop.counter0 }}</td>
                         <td>
                             <a href="{% url 'song_detail' song.id %}" style="color: #ffffff; font-weight: 600; text-decoration: none;">
                                 {{ song.title }}

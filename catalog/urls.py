@@ -4,6 +4,8 @@ from . import views
 urlpatterns = [
     # Authenticated Member & Admin Browsing
     path('browse/', views.catalogue_browse_view, name='catalogue_browse'),
+    path('samples/', views.audio_samples_view, name='audio_samples'),
+    path('artists/', views.artist_list_view, name='artist_list'),
     path('songs/<int:pk>/', views.song_detail_view, name='song_detail'),
     path('artists/<int:pk>/', views.artist_detail_view, name='artist_detail'),
     path('genres/<int:pk>/', views.genre_detail_view, name='genre_detail'),

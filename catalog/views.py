@@ -16,17 +16,9 @@ from .forms import SongForm, ArtistForm, GenreForm, SongFilterForm
 # MEMBER & PUBLIC CATALOGUE BROWSING VIEWS (AUTHENTICATED)
 # ==============================================================================
 
-@login_required
-def catalogue_browse_view(request):
+def _render_catalogue_browse(request, samples_only=False):
     """
-    Catalogue browsing page for both MEMBER and ADMIN users.
-    Supports:
-    - Search by song title, artist name, and album name.
-    - Filter by Genre.
-    - Filter by Artist.
-    - Combined search and filters.
-    - Clean pagination (12 songs/page) with query parameter preservation.
-    - Optimized queryset using prefetch_related and select_related to prevent N+1 queries.
+    Shared helper for catalogue browsing and audio samples filtering.
     """
     filter_form = SongFilterForm(request.GET or None)
 
@@ -36,8 +28,14 @@ def catalogue_browse_view(request):
     q_query = request.GET.get('q', '').strip()
     genre_id = request.GET.get('genre', '').strip()
     artist_id = request.GET.get('artist', '').strip()
+    is_samples_view = samples_only or (request.GET.get('filter', '').strip() == 'samples')
 
     has_active_filters = False
+
+    if is_samples_view:
+        queryset = queryset.filter(audio_file__isnull=False).exclude(audio_file='')
+        if not samples_only:
+            has_active_filters = True
 
     if q_query:
         queryset = queryset.filter(
@@ -87,6 +85,7 @@ def catalogue_browse_view(request):
         'selected_genre_id': genre_id,
         'selected_artist_id': artist_id,
         'has_active_filters': has_active_filters,
+        'is_samples_view': is_samples_view,
         'total_results': paginator.count,
         'pagination_params': pagination_params,
         'genres': Genre.objects.all().order_by('name'),
@@ -98,6 +97,42 @@ def catalogue_browse_view(request):
         ).values_list('song_id', flat=True)) if request.user.is_authenticated else set(),
     }
     return render(request, 'catalog/browse.html', context)
+
+
+@login_required
+def catalogue_browse_view(request):
+    """
+    Catalogue browsing page for both MEMBER and ADMIN users.
+    """
+    return _render_catalogue_browse(request, samples_only=False)
+
+
+@login_required
+def audio_samples_view(request):
+    """
+    Dedicated view for browsing tracks with locally hosted playable MP3 samples.
+    """
+    return _render_catalogue_browse(request, samples_only=True)
+
+
+@login_required
+def artist_list_view(request):
+    """
+    Directory of all artists in the music catalogue with search support.
+    """
+    q_query = request.GET.get('q', '').strip()
+    artists = Artist.objects.annotate(song_count=Count('songs')).order_by('name')
+    if q_query:
+        artists = artists.filter(
+            Q(name__icontains=q_query) | Q(biography__icontains=q_query)
+        )
+
+    context = {
+        'artists': artists,
+        'q_query': q_query,
+        'total_artists': artists.count(),
+    }
+    return render(request, 'catalog/artist_list.html', context)
 
 
 @login_required
